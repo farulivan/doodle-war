@@ -146,6 +146,23 @@ h3 {
   font-size: 1.15rem;
 }
 
+/* Hand-drawn SVG icons (Icon.tsx). They take the text color. */
+.ico {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+
+.ico .fill {
+  fill: currentColor;
+}
+
+.btn.icon .ico {
+  width: 56%;
+  height: 56%;
+}
+
 .scribble-underline {
   background-image: linear-gradient(transparent 70%, rgba(255, 210, 63, 0.75) 70%);
   padding: 0 0.15em;
@@ -621,16 +638,24 @@ kbd {
   }
 }
 
-.panel {
+/* The panel, and on touch screens the thumb pads, in one column at the bottom. They stack, so nothing
+   covers the panel however many rows it wraps to. Hud.tsx measures it for the camera and for toasts. */
+.hud-bottom {
   position: absolute;
-  left: 50%;
+  left: max(0.6rem, env(safe-area-inset-left));
+  right: max(0.6rem, env(safe-area-inset-right));
   bottom: max(0.6rem, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.panel {
   display: flex;
   align-items: stretch;
   gap: 0.9rem;
   padding: 0.55rem 0.9rem;
-  width: min(1060px, calc(100vw - 1.2rem));
+  width: min(1060px, 100%);
   background: rgba(255, 253, 246, 0.95);
 }
 
@@ -741,10 +766,14 @@ kbd {
   display: flex;
   align-items: center;
   gap: 0.3rem;
+  min-width: 0;
 }
 
+/* The tracks give way when the power column is narrow, rather than running under the weapons. */
 .meter .track {
   width: 70px;
+  flex: 0 1 auto;
+  min-width: 1.6rem;
   height: 7px;
   border: 1.5px solid var(--ink);
   background: var(--paper);
@@ -795,8 +824,40 @@ kbd {
   color: var(--ink-soft);
 }
 
+/* Yellow means picked, on every weapon. A ready special keeps its paper face and glows gold around it
+   instead, so it can't pass for the picked one. */
 .weapon.ss:not(:disabled) {
-  background: linear-gradient(135deg, #fff3a3, #ffd23f);
+  box-shadow:
+    0 0 0 3px var(--yellow),
+    2px 3px 0 3px rgba(0, 0, 0, 0.2);
+  animation: special-ready 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes special-ready {
+  to {
+    box-shadow:
+      0 0 0 5px rgba(255, 210, 63, 0.55),
+      2px 3px 0 5px rgba(0, 0, 0, 0.12);
+  }
+}
+
+/* The special's star, as a sticker on its corner. */
+.weapon.ss::before {
+  content: '★';
+  position: absolute;
+  top: -0.65rem;
+  right: -0.6rem;
+  z-index: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
 }
 
 .weapon.selected {
@@ -805,11 +866,37 @@ kbd {
   outline-offset: -1px;
 }
 
+/* An ink tick on the picked weapon's corner. */
+.weapon.selected::after {
+  content: '';
+  position: absolute;
+  top: -0.45rem;
+  left: -0.4rem;
+  z-index: 1;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.8 L10 17 L18.6 7.4' fill='none' stroke='%23fffdf6' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 78% no-repeat;
+}
+
 .side-btns {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
   justify-content: center;
+}
+
+.side-btns .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.meter .ico {
+  width: 1rem;
+  height: 1rem;
 }
 
 .banner {
@@ -867,7 +954,7 @@ kbd {
 .toast {
   position: absolute;
   left: 50%;
-  bottom: 9.5rem;
+  bottom: calc(var(--hud-bottom, 9.5rem) + 0.5rem);
   transform: translateX(-50%);
   padding: 0.3rem 1rem;
   background: #fff3a3;
@@ -954,50 +1041,6 @@ kbd {
   padding: 0 0.35rem;
   font-size: 0.75rem;
   margin-left: 0.3rem;
-}
-
-/* ---------- Touch controls ---------- */
-
-.touch {
-  position: absolute;
-  bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 7.6rem);
-  left: 0.6rem;
-  right: 0.6rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-}
-
-.dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 3.3rem);
-  grid-template-rows: repeat(2, 3.3rem);
-  gap: 0.3rem;
-}
-
-.dpad .btn {
-  padding: 0;
-  font-size: 1.4rem;
-  touch-action: none;
-}
-
-.fire-btn {
-  width: 6.2rem;
-  height: 6.2rem;
-  border-radius: 50%;
-  border: 3px solid var(--ink);
-  background: var(--red);
-  color: var(--paper-hi);
-  font-family: var(--marker);
-  font-size: 1.5rem;
-  box-shadow: 3px 5px 0 rgba(0, 0, 0, 0.3);
-  touch-action: none;
-}
-
-.fire-btn:active,
-.fire-btn.charging {
-  transform: translateY(2px) scale(0.97);
-  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.3);
 }
 
 /* ---------- Responsive ---------- */
@@ -1099,12 +1142,6 @@ kbd {
     width: 2.1rem;
     height: 2.1rem;
   }
-  .toast {
-    bottom: 5rem;
-  }
-  .touch {
-    bottom: calc(max(0.4rem, env(safe-area-inset-bottom)) + 4.6rem);
-  }
 }
 
 /* Portrait phones: power bar and buttons share a second row. */
@@ -1125,12 +1162,6 @@ kbd {
   }
   .side-btns {
     order: 6;
-  }
-  .toast {
-    bottom: 7.5rem;
-  }
-  .touch {
-    bottom: calc(max(0.4rem, env(safe-area-inset-bottom)) + 7.4rem);
   }
   .turn-info > span:not(.deadline) {
     display: none;
@@ -1393,11 +1424,6 @@ kbd {
 .side-btns {
   flex-wrap: wrap;
   max-width: 230px;
-}
-
-.hop-btn {
-  padding: 0;
-  font-size: 1.3rem;
 }
 
 .record {
@@ -2446,6 +2472,434 @@ kbd {
   }
 }
 
+/* ---------- Touch controls ---------- */
+
+/* Portrait: the thumb pads in a row over the panel, walking on the left and the shot on the right. The
+   middle stays open, so a drag there still pans the battlefield. */
+.is-touch .hud-bottom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'walk . shot'
+    'panel panel panel';
+  align-items: end;
+}
+
+.is-touch .hud-bottom > .panel {
+  grid-area: panel;
+  justify-self: center;
+}
+
+.walk-pad,
+.shot-pad {
+  margin-bottom: 0.55rem;
+}
+
+.walk-pad {
+  grid-area: walk;
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    'hop hop'
+    'l r'
+    'meter meter';
+  gap: 0.3rem 0.4rem;
+  justify-items: center;
+}
+
+.hop-pad {
+  grid-area: hop;
+}
+
+.walk-l {
+  grid-area: l;
+}
+
+.walk-r {
+  grid-area: r;
+}
+
+/* Why walking is slowed or stuck, just over the walk buttons. Out of the flow, so it moves nothing. */
+.walk-pad .status-chip {
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  left: 0;
+  font-size: 0.8rem;
+}
+
+.btn.pad-btn {
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 253, 246, 0.94);
+  touch-action: none;
+}
+
+.pad-btn .ico {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.btn.pad-btn.hop-pad {
+  width: 2.8rem;
+  height: 2.5rem;
+}
+
+.hop-pad .ico {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+/* Pressed. A class, since pointer capture keeps :active from showing on some phones. */
+.btn.pad-btn.held {
+  background: #fff3a3;
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Nothing will happen (no steps left, stuck, at the end of the aim range). Still pressable, so the toast
+   can say why. */
+.btn.pad-btn.dim {
+  opacity: 0.4;
+}
+
+/* Taps leave :hover stuck on touch screens; skip the hover wobble there. */
+.is-touch .btn:hover:not(:disabled):not(:active):not(.held) {
+  transform: none;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.move-meter {
+  grid-area: meter;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  background: rgba(255, 253, 246, 0.92);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--wobble-2);
+}
+
+.move-meter .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.move-meter .track {
+  width: 4.4rem;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+
+.move-meter .track > i {
+  display: block;
+  height: 100%;
+}
+
+.shot-pad {
+  grid-area: shot;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* Aim up, the angle, aim down: the number sits between the arrows that change it. */
+.aim-stepper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.aim-stepper .btn.pad-btn {
+  height: 2.85rem;
+}
+
+.aim-read {
+  min-width: 3.3rem;
+  padding: 0.05rem 0.35rem;
+  text-align: center;
+  font-family: var(--marker);
+  font-size: 1.2rem;
+  line-height: 1.2;
+  background: rgba(255, 253, 246, 0.94);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-2);
+}
+
+/* FIRE: a red face in a ring that fills with the charge, clockwise from the top. */
+.fire-wrap {
+  --p: 0;
+  flex: none;
+}
+
+.fire-btn {
+  position: relative;
+  width: 6.2rem;
+  height: 6.2rem;
+  padding: 0.42rem;
+  display: grid;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: conic-gradient(#ff7b39 calc(var(--p) * 1%), rgba(255, 253, 246, 0.94) 0);
+  box-shadow: 3px 5px 0 rgba(0, 0, 0, 0.3);
+  touch-action: none;
+}
+
+.fire-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--red);
+  color: var(--paper-hi);
+}
+
+.fire-label {
+  font-family: var(--marker);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.fire-sub {
+  font-size: 0.85rem;
+  line-height: 1.1;
+  opacity: 0.85;
+}
+
+.fire-wrap.charging .fire-sub {
+  font-family: var(--marker);
+  font-size: 1.05rem;
+  opacity: 1;
+}
+
+.fire-btn.held {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Draw mode: FIRE doesn't charge until the line is drawn or Draw is turned off. */
+.fire-btn.dim .fire-face {
+  background: #b98a86;
+}
+
+/* Where the last shot's power was, on the ring. */
+.fire-last {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fire-last::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.2rem;
+  width: 3.5px;
+  height: 0.75rem;
+  margin-left: -1.75px;
+  border-radius: 2px;
+  background: var(--ink-blue);
+}
+
+/* The panel on a touch screen, in two rows: what you read on top (who, power), what you press below
+   (weapons, Draw, Find me), nearest the thumbs. Angle and movement moved to the thumb pads. */
+.is-touch .panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'who power power'
+    'weapons weapons tools';
+  gap: 0.45rem 0.5rem;
+  align-items: center;
+  padding: 0.4rem 0.55rem 0.5rem;
+}
+
+.is-touch .panel .who {
+  grid-area: who;
+  min-width: 0;
+}
+
+.is-touch .panel .power {
+  grid-area: power;
+  min-width: 0;
+}
+
+.is-touch .panel .weapons {
+  grid-area: weapons;
+  min-width: 0;
+  gap: 0.4rem;
+}
+
+.is-touch .panel .side-btns {
+  grid-area: tools;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  max-width: none;
+  gap: 0.35rem;
+}
+
+.is-touch .panel .angle,
+.is-touch .panel .meters,
+.is-touch .panel .kind-label,
+.is-touch .panel .who-portrait,
+.is-touch .panel .side-btns .label {
+  display: none;
+}
+
+.is-touch .panel .who .name {
+  max-width: 7.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-touch .panel .hp-num {
+  display: inline;
+}
+
+.is-touch .panel .status-chips {
+  display: flex;
+}
+
+.is-touch .panel .power-bar {
+  height: 24px;
+}
+
+.is-touch .panel .weapon {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.75rem;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.is-touch .panel .side-btns .btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.is-touch .panel .side-btns .ico {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* Landscape: the pads go either side of the panel, so the bottom strip is one row tall. */
+@media (orientation: landscape) {
+  .is-touch .hud-bottom {
+    grid-template-areas: 'walk panel shot';
+    column-gap: 0.6rem;
+  }
+  .is-touch .hud-bottom > .panel {
+    width: min(760px, 100%);
+  }
+  .walk-pad,
+  .shot-pad {
+    margin-bottom: 0;
+  }
+}
+
+/* Landscape phones: smaller pads, and Hop beside the walk buttons, to keep the battlefield in view. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .walk-pad {
+    grid-template-areas:
+      'hop l r'
+      'meter meter meter';
+    align-items: end;
+  }
+  .btn.pad-btn {
+    width: 3rem;
+    height: 3rem;
+  }
+  .btn.pad-btn.hop-pad {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .aim-read {
+    font-size: 1.05rem;
+  }
+  .fire-btn {
+    width: 5.3rem;
+    height: 5.3rem;
+    padding: 0.36rem;
+  }
+  .fire-label {
+    font-size: 1.2rem;
+  }
+  .aim-stepper .btn.pad-btn {
+    height: 2.4rem;
+  }
+  .aim-stepper {
+    gap: 0.15rem;
+  }
+  .aim-read {
+    line-height: 1.1;
+  }
+  /* Name and health on one line, so the panel's first row is no taller than the power bar. */
+  .is-touch .panel .who-text {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .is-touch .panel {
+    row-gap: 0.35rem;
+    padding: 0.3rem 0.5rem 0.4rem;
+  }
+  .is-touch .panel .power-bar {
+    height: 22px;
+  }
+  .is-touch .panel .weapon,
+  .is-touch .panel .side-btns .btn {
+    min-height: 2.5rem;
+    height: 2.5rem;
+  }
+  .is-touch .panel .side-btns .btn {
+    width: 2.5rem;
+  }
+}
+
+/* Top-bar buttons big enough for a thumb, but still room for queue, wind and timer on a 360px phone. */
+.is-touch .btn.icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* Narrow phones: the sound button moves to the pause menu, so queue, wind and timer keep their room. */
+@media (max-width: 480px) {
+  .is-touch .mute-btn {
+    display: none;
+  }
+}
+
+/* The smallest phones: weapons drop their little shot icon, so the names fit. */
+@media (max-width: 380px) {
+  .is-touch .panel .weapon {
+    padding: 0.15rem 0.3rem;
+    align-items: center;
+    text-align: center;
+  }
+  .is-touch .panel .weapon .wicon {
+    display: none;
+  }
+  .is-touch .panel .weapon.locked .lock {
+    left: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weapon.ss:not(:disabled) {
+    animation: none;
+  }
+}
+
 /* ---------- Title lineup ---------- */
 
 .lineup {
@@ -2864,8 +3318,7 @@ kbd {
 
 /* Typing on a touch screen. The keyboard comes up from the bottom, so the controls it covers step aside,
    and the chat moves up to the top, where the keyboard can't reach its field. */
-body.chat-typing .panel,
-body.chat-typing .touch,
+body.chat-typing .hud-bottom,
 body.chat-typing .queue {
   display: none;
 }

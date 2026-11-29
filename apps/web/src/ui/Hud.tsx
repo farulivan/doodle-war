@@ -1,14 +1,16 @@
 import { UNITS, type WeaponSlot } from '@doodle/sim';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { unitIconUrl } from '../game/art/portrait';
 import { team } from '../game/art/palette';
 import { audio } from '../game/audio';
 import { controller, type Control } from '../game/controller';
 import { isTouch } from '../game/device';
 import { settings } from '../game/settings';
-import { hud, useStore, type QueueEntry } from '../game/store';
+import { hud, useStore, type ActiveInfo, type QueueEntry, type TurnPhase } from '../game/store';
+import { DEFAULT_BOTTOM_INSET, layout } from '../game/view/layout';
 import { BattleChat } from './Chat';
 import { CoachMarks } from './CoachMarks';
+import { Icon } from './Icon';
 import { shotIconUrl } from './LivePortrait';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -18,8 +20,7 @@ export function Hud({ onQuit }: { onQuit(): void }) {
   return (
     <>
       <TopBar />
-      {phase !== 'over' && <Panel />}
-      {isTouch && phase === 'aim' && <TouchControls />}
+      <BottomDock phase={phase} />
       <CoachMarks />
       <Banner />
       <Toast />
@@ -30,6 +31,11 @@ export function Hud({ onQuit }: { onQuit(): void }) {
 
 function hpColor(frac: number, teamIndex: number): string {
   return frac > 0.5 ? team(teamIndex).color : frac > 0.25 ? '#e0a31e' : '#c0392b';
+}
+
+/** The movement bar's color: orange when stuck in glue, blue when inked. */
+function moveColor(active: ActiveInfo): string {
+  return active.rooted ? '#e0761e' : active.inked ? '#3d4fd0' : '#7a7a7a';
 }
 
 function TopBar() {
@@ -73,15 +79,15 @@ function TopBar() {
           aria-label="Toggle map overview"
           onClick={() => controller.toggleOverview()}
         >
-          ⤢
+          <Icon name="overview" />
         </button>
         <button
-          className="btn icon"
+          className="btn icon mute-btn"
           title="Sound (M)"
           aria-label={muted ? 'Unmute' : 'Mute'}
           onClick={() => audio.setMuted(!muted)}
         >
-          {muted ? '🔇' : '🔊'}
+          <Icon name={muted ? 'mute' : 'sound'} />
         </button>
         <button
           className="btn icon"
@@ -89,9 +95,44 @@ function TopBar() {
           aria-label="Pause"
           onClick={() => controller.setPaused(true)}
         >
-          ❚❚
+          <Icon name="pause" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Everything at the bottom of the screen, in one column: the touch controls sit on top of the panel, so
+ * they can't cover it however many rows the panel wraps to. Its height goes to the camera, which keeps
+ * the doodle and its shots above it, and to the CSS, which keeps toasts clear of it.
+ */
+function BottomDock({ phase }: { phase: TurnPhase }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const ui = el?.parentElement;
+    if (!el || !ui) return;
+    const measure = () => {
+      const inset = Math.max(0, ui.getBoundingClientRect().bottom - el.getBoundingClientRect().top);
+      layout.bottomInset = inset;
+      ui.style.setProperty('--hud-bottom', `${Math.round(inset)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      layout.bottomInset = DEFAULT_BOTTOM_INSET;
+      ui.style.removeProperty('--hud-bottom');
+    };
+  }, []);
+  return (
+    <div className="hud-bottom" ref={ref}>
+      {isTouch && phase === 'aim' && <TouchControls />}
+      {phase !== 'over' && <Panel />}
     </div>
   );
 }
@@ -194,9 +235,11 @@ function Panel() {
   const specialReady = active.special >= 100;
   const frac = active.hp / active.maxHp;
 
+  // On a touch screen the walk pad says why walking is slowed or stuck, right under the walk buttons.
+  const walkPadShowsIt = isTouch && myTurn;
   const statuses = [
-    active.inked && { key: 'inked', label: 'Inked: half movement', cls: 'ink' },
-    active.rooted && { key: 'rooted', label: 'Stuck: no walking', cls: 'glue' },
+    active.inked && !walkPadShowsIt && { key: 'inked', label: 'Inked: half movement', cls: 'ink' },
+    active.rooted && !walkPadShowsIt && { key: 'rooted', label: 'Stuck: no walking', cls: 'glue' },
     active.marked && { key: 'marked', label: 'Highlighted: next hit +35%', cls: 'mark' },
   ].filter(Boolean) as { key: string; label: string; cls: string }[];
 
@@ -259,14 +302,9 @@ function Panel() {
             {specialReady ? 'READY' : `${Math.floor(active.special)}%`}
           </div>
           <div className="meter" title="Movement left this turn">
-            👣
+            <Icon name="steps" />
             <span className="track">
-              <i
-                style={{
-                  width: `${(moveLeft / moveMax) * 100}%`,
-                  background: active.rooted ? '#e0761e' : active.inked ? '#3d4fd0' : '#7a7a7a',
-                }}
-              />
+              <i style={{ width: `${(moveLeft / moveMax) * 100}%`, background: moveColor(active) }} />
             </span>
           </div>
         </div>
@@ -287,7 +325,8 @@ function Panel() {
               aria-checked={slot === s}
             >
               <img className="wicon" src={shotIconUrl(w.spawns[0].def.sprite)} alt="" />
-              <span className="key">{s === 2 ? '★ 3' : s + 1}</span>
+              {/* Key hints mean nothing on a phone. The special's star is a badge, drawn in CSS. */}
+              {!isTouch && <span className="key">{s + 1}</span>}
               <span className="wname">{w.name}</span>
               <span className="delay">⧗ {w.delay}</span>
               {locked && (
@@ -304,19 +343,33 @@ function Panel() {
           disabled={!myTurn || active.drawUsed}
           onClick={() => controller.toggleDraw()}
           title="Draw an ink line, once per match (E)"
+          aria-label={active.drawUsed ? 'Draw (used)' : 'Draw an ink line'}
+          aria-pressed={drawMode}
         >
-          ✎<span className="label"> Draw {active.drawUsed ? '(used)' : '(E)'}</span>
+          <Icon name="draw" />
+          <span className="label">Draw {active.drawUsed ? '(used)' : '(E)'}</span>
         </button>
+        {/* On a touch screen Hop sits over the walk buttons instead. */}
+        {!isTouch && (
+          <button
+            className="btn small"
+            disabled={!myTurn}
+            onClick={() => controller.hop()}
+            title="Hop out of holes (J or Shift), costs movement"
+            aria-label="Hop"
+          >
+            <Icon name="hop" />
+            <span className="label">Hop (J)</span>
+          </button>
+        )}
         <button
           className="btn small"
-          disabled={!myTurn}
-          onClick={() => controller.hop()}
-          title="Hop out of holes (J or Shift), costs movement"
+          onClick={() => controller.recenter()}
+          title="Recenter camera (C)"
+          aria-label="Find me"
         >
-          ⤴<span className="label"> Hop (J)</span>
-        </button>
-        <button className="btn small" onClick={() => controller.recenter()} title="Recenter camera (C)">
-          ◎<span className="label"> Find me</span>
+          <Icon name="find" />
+          <span className="label">Find me</span>
         </button>
       </div>
     </div>
@@ -378,17 +431,23 @@ function HoldButton({
   children: React.ReactNode;
   label: string;
 }) {
-  const charging = useStore(hud, (s) => s.charging);
+  // Pointer capture keeps :active from showing reliably on phones, so the pressed look is a class.
+  const [held, setHeld] = useState(false);
+  const letGo = () => {
+    setHeld(false);
+    controller.releaseControl(control);
+  };
   return (
     <button
-      className={`${className} ${control === 'fire' && charging ? 'charging' : ''}`}
+      className={`${className} ${held ? 'held' : ''}`}
       aria-label={label}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
+        setHeld(true);
         controller.press(control);
       }}
-      onPointerUp={() => controller.releaseControl(control)}
-      onPointerCancel={() => controller.releaseControl(control)}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}
@@ -396,32 +455,114 @@ function HoldButton({
   );
 }
 
+/**
+ * On-screen controls, split by thumb. The left one moves the doodle: hop, walk, and the movement left.
+ * The right one takes the shot: aim, with the angle between the arrows, and FIRE, ringed by the charge.
+ * Each reading sits by the button that changes it.
+ */
 function TouchControls() {
+  const active = useStore(hud, (s) => s.active);
+  const angle = useStore(hud, (s) => s.angle);
+  const elevation = useStore(hud, (s) => s.elevation);
+  const moveLeft = useStore(hud, (s) => s.moveLeft);
+  const moveMax = useStore(hud, (s) => s.moveMax);
+  if (!active) return null;
+
+  const def = UNITS[active.kind];
+  // Dimmed, not disabled: a press still gets the toast that says why nothing happens.
+  const cantWalk = active.rooted || moveLeft <= 0;
+  const status = active.rooted
+    ? { label: 'Stuck in glue', cls: 'glue' }
+    : active.inked
+      ? { label: 'Inked: half steps', cls: 'ink' }
+      : null;
+
   return (
-    <div className="touch">
-      <div className="dpad interactive">
-        <span />
-        <HoldButton control="up" className="btn" label="Aim up">
-          ▲
-        </HoldButton>
-        <button className="btn hop-btn" aria-label="Hop" onClick={() => controller.hop()}>
-          ⤴
+    <>
+      <div className="walk-pad interactive">
+        {status && <span className={`status-chip ${status.cls}`}>{status.label}</span>}
+        <button
+          className="btn pad-btn hop-pad"
+          aria-label="Hop out of a hole"
+          onClick={() => controller.hop()}
+        >
+          <Icon name="hop" />
         </button>
-        <HoldButton control="left" className="btn" label="Walk left">
-          ◀
+        <HoldButton
+          control="left"
+          className={`btn pad-btn walk-l ${cantWalk ? 'dim' : ''}`}
+          label="Walk left"
+        >
+          <Icon name="left" />
         </HoldButton>
-        <HoldButton control="down" className="btn" label="Aim down">
-          ▼
+        <HoldButton
+          control="right"
+          className={`btn pad-btn walk-r ${cantWalk ? 'dim' : ''}`}
+          label="Walk right"
+        >
+          <Icon name="right" />
         </HoldButton>
-        <HoldButton control="right" className="btn" label="Walk right">
-          ▶
-        </HoldButton>
+        <div className="move-meter" title="Movement left this turn" aria-label="Movement left this turn">
+          <Icon name="steps" />
+          <span className="track">
+            <i style={{ width: `${(moveLeft / moveMax) * 100}%`, background: moveColor(active) }} />
+          </span>
+        </div>
       </div>
-      <div className="interactive">
-        <HoldButton control="fire" className="fire-btn" label="Hold to charge, release to fire">
-          FIRE
-        </HoldButton>
+      <div className="shot-pad interactive">
+        <div className="aim-stepper">
+          <HoldButton
+            control="up"
+            className={`btn pad-btn ${angle >= def.angleMax ? 'dim' : ''}`}
+            label="Aim up"
+          >
+            <Icon name="up" />
+          </HoldButton>
+          <div
+            className="aim-read"
+            title="Elevation above the horizon"
+            aria-label={`Elevation ${elevation} degrees`}
+          >
+            {elevation}°
+          </div>
+          <HoldButton
+            control="down"
+            className={`btn pad-btn ${angle <= def.angleMin ? 'dim' : ''}`}
+            label="Aim down"
+          >
+            <Icon name="down" />
+          </HoldButton>
+        </div>
+        <FireButton lastPower={active.lastPower} />
       </div>
+    </>
+  );
+}
+
+/** FIRE, with the charge drawn as a ring around it and a tick where the last shot's power was. */
+function FireButton({ lastPower }: { lastPower: number | null }) {
+  const charging = useStore(hud, (s) => s.charging);
+  const power = useStore(hud, (s) => s.power);
+  const drawMode = useStore(hud, (s) => s.drawMode);
+  return (
+    <div
+      className={`fire-wrap ${charging ? 'charging' : ''}`}
+      style={{ ['--p' as string]: charging ? power.toFixed(1) : '0' }}
+    >
+      {/* The ring is part of the button, so a thumb a little off the red still fires. */}
+      <HoldButton
+        control="fire"
+        className={`fire-btn ${drawMode ? 'dim' : ''}`}
+        label="Hold to charge, release to fire"
+      >
+        <span className="fire-face">
+          <span className="fire-label">FIRE</span>
+          <span className="fire-sub">{drawMode ? 'drawing' : charging ? Math.round(power) : 'hold'}</span>
+        </span>
+        {lastPower !== null && (
+          <span className="fire-last" style={{ transform: `rotate(${lastPower * 3.6}deg)` }} />
+        )}
+      </HoldButton>
     </div>
   );
 }
@@ -463,6 +604,7 @@ function Toast() {
 
 function PauseMenu({ onQuit }: { onQuit(): void }) {
   const isOnline = useStore(hud, (s) => s.online);
+  const muted = useStore(settings, (s) => s.muted);
   const [showSettings, setShowSettings] = useState(false);
   if (showSettings) return <SettingsPanel onClose={() => setShowSettings(false)} />;
   return (
@@ -485,6 +627,12 @@ function PauseMenu({ onQuit }: { onQuit(): void }) {
               }}
             >
               Restart match
+            </button>
+          )}
+          {/* Narrow phones have no room for the sound button up top, so it's one tap away here. */}
+          {isTouch && (
+            <button className="btn" onClick={() => audio.setMuted(!muted)} aria-pressed={!muted}>
+              Sound: {muted ? 'off' : 'on'}
             </button>
           )}
           <button className="btn" onClick={() => setShowSettings(true)}>
