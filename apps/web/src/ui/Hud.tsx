@@ -1,4 +1,4 @@
-import { UNITS, type WeaponSlot } from '@doodle/sim';
+import { UNITS, WIND_HOLD_TURNS, type WeaponSlot } from '@doodle/sim';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { unitIconUrl } from '../game/art/portrait';
 import { team } from '../game/art/palette';
@@ -157,9 +157,11 @@ function QueueItem({ q, current }: { q: QueueEntry; current: boolean }) {
 function Wind() {
   const strength = useStore(hud, (s) => s.windStrength);
   const angle = useStore(hud, (s) => s.windAngle);
+  const left = useStore(hud, (s) => s.windTurnsLeft);
   const len = 6 + strength * 1.6;
+  const holds = left > 1 ? `, changes in ${left} turns` : left === 1 ? ', changes next turn' : '';
   return (
-    <div className="wind sheet" aria-label={`Wind ${strength}`}>
+    <div className="wind sheet" aria-label={`Wind ${strength}${holds}`}>
       <svg viewBox="-26 -26 52 52" aria-hidden="true">
         <circle r="23" fill="#fffdf6" stroke="#2b2b2b" strokeWidth="2" strokeDasharray="5 3" />
         {/* Fan blades */}
@@ -185,6 +187,13 @@ function Wind() {
       <div>
         <div className="num">{strength}</div>
         <div className="lbl">wind</div>
+        {left > 0 && (
+          <div className="wind-hold" title="Turns this wind has left" aria-hidden="true">
+            {Array.from({ length: WIND_HOLD_TURNS }, (_, i) => (
+              <i key={i} className={i < left ? 'on' : ''} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -313,14 +322,20 @@ function Panel() {
       <div className="weapons" role="radiogroup" aria-label="Weapon">
         {def.weapons.map((w, i) => {
           const s = i as WeaponSlot;
-          const locked = s === 2 && !specialReady;
+          const recharge = active.cooldowns[s];
+          const needsMeter = s === 2 && !specialReady;
+          const locked = needsMeter || recharge > 0;
           return (
             <button
               key={w.id}
               className={`btn weapon ${s === 2 ? 'ss' : ''} ${slot === s ? 'selected' : ''} ${locked ? 'locked' : ''}`}
               disabled={!myTurn || locked}
               onClick={() => controller.selectWeapon(s)}
-              title={w.blurb}
+              title={
+                recharge > 0
+                  ? `${w.blurb} Ready ${recharge > 1 ? `in ${recharge} turns` : 'next turn'}.`
+                  : w.blurb
+              }
               role="radio"
               aria-checked={slot === s}
             >
@@ -329,8 +344,16 @@ function Panel() {
               {!isTouch && <span className="key">{s + 1}</span>}
               <span className="wname">{w.name}</span>
               <span className="delay">⧗ {w.delay}</span>
-              {locked && (
+              {needsMeter && (
                 <span className="lock" style={{ ['--p' as string]: `${Math.min(100, active.special)}%` }} />
+              )}
+              {!needsMeter && recharge > 0 && (
+                <span
+                  className="recharge"
+                  aria-label={`Recharging, ${recharge} turn${recharge > 1 ? 's' : ''}`}
+                >
+                  ↻ {recharge}
+                </span>
               )}
             </button>
           );

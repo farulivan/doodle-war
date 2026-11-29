@@ -60,9 +60,10 @@ export function HowTo({ onBack }: { onBack(): void }) {
 
         <h3>Wind &amp; the special meter</h3>
         <p>
-          The fan at the top shows wind direction and strength. It changes every turn and pushes light shots
-          like Paper Darts the most; beams ignore it. Your special meter fills as you deal and take damage.
-          After turn 40 the <b>Deadline</b> hits and all damage is multiplied by 1.5.
+          The fan at the top shows wind direction and strength. It holds for four turns, counted down by the
+          dots under it, then shifts a little. It pushes light shots like Paper Darts the most; beams ignore
+          it. Your special meter fills as you deal and take damage. After turn 40 the <b>Deadline</b> hits and
+          all damage is multiplied by 1.5.
         </p>
 
         <h3>Statuses</h3>

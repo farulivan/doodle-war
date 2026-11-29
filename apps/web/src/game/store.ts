@@ -46,6 +46,8 @@ export interface QueueEntry {
 
 export interface ActiveInfo extends QueueEntry {
   special: number;
+  /** Own turns left before each weapon slot is ready again. */
+  cooldowns: [number, number, number];
   drawUsed: boolean;
   lastPower: number | null;
   inked: boolean;
@@ -94,6 +96,8 @@ export interface HudState {
   moveMax: number;
   windStrength: number;
   windAngle: number;
+  /** Turns this wind has left, this one included. */
+  windTurnsLeft: number;
   turnNumber: number;
   suddenDeath: boolean;
   timer: number | null;
@@ -122,6 +126,7 @@ export const initialHud: HudState = {
   moveMax: 1,
   windStrength: 0,
   windAngle: 0,
+  windTurnsLeft: 0,
   turnNumber: 0,
   suddenDeath: false,
   timer: null,

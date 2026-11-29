@@ -8,6 +8,7 @@ import {
   applyPickup,
   beginTurn,
   canUseSpecial,
+  canUseWeapon,
   circleSkipper,
   GLUE,
   clampAngle,
@@ -20,6 +21,7 @@ import {
   rleDecode,
   skipTurn,
   turnQueue,
+  windTurnsLeft,
   worldElevation,
   writeRect,
   type AimUpdate,
@@ -739,6 +741,13 @@ class GameController {
       this.toast('Special meter not full yet');
       return;
     }
+    if (!canUseWeapon(actor, slot)) {
+      const turns = actor.cooldowns[slot];
+      this.toast(
+        `${UNITS[actor.kind].weapons[slot].name} recharges ${turns > 1 ? `in ${turns} turns` : 'next turn'}`,
+      );
+      return;
+    }
     audio.play('click');
     this.slot = slot;
     this.publish(true);
@@ -1176,6 +1185,7 @@ class GameController {
         ? {
             ...entry(actor),
             special: actor.special,
+            cooldowns: actor.cooldowns ?? [0, 0, 0],
             drawUsed: actor.drawUsed,
             lastPower: actor.lastPower,
             inked: this.slowed && state.turn.moveLeft > 0,
@@ -1188,6 +1198,7 @@ class GameController {
       patch.moveMax = actor ? UNITS[actor.kind].moveBudget : 1;
       patch.windStrength = state.turn.wind.strength;
       patch.windAngle = state.turn.wind.angle;
+      patch.windTurnsLeft = windTurnsLeft(state.turn.number);
       patch.turnNumber = state.turn.number;
       patch.suddenDeath = state.suddenDeath;
     }
