@@ -64,6 +64,8 @@ export interface WeaponDef {
   blurb: string;
   /** Turn delay added after firing. Bigger weapons make you wait longer. */
   delay: number;
+  /** After firing it, this many of your own turns go by before it's ready again. */
+  cooldown?: number;
   spawns: WeaponSpawn[];
 }
 
@@ -137,7 +139,7 @@ const stormStaple: ProjectileDef = { ...staple, damage: 120, radius: 20 };
 
 const beam: ProjectileDef = {
   sprite: 'beam',
-  damage: 175,
+  damage: 160,
   radius: 24,
   gravityScale: 0,
   windScale: 0,
@@ -147,14 +149,15 @@ const beam: ProjectileDef = {
 const cap: ProjectileDef = { sprite: 'cap', damage: 190, radius: 30, mark: true };
 const megabeam: ProjectileDef = {
   sprite: 'megabeam',
-  damage: 250,
+  damage: 200,
   radius: 32,
   gravityScale: 0,
   windScale: 0,
   speedScale: 3.4,
   range: 2000,
   pierce: true,
-  drill: 260,
+  // Enough for a Draw line, a thin bridge or a Glue Wall, not a hill.
+  drill: 100,
 };
 
 const glob: ProjectileDef = { sprite: 'glob', damage: 225, radius: 31, windScale: 0.85 };
@@ -335,7 +338,10 @@ export const UNITS: Record<UnitKind, UnitDef> = {
     name: 'Highlighter',
     role: 'Sniper',
     blurb: 'Fires dead-straight beams that ignore wind. It needs a clear line to its target.',
-    passive: { name: 'Laser Sight', text: 'Sees exactly where its beam will go.' },
+    passive: {
+      name: 'Laser Sight',
+      text: 'Sees the first stretch of its beam: exact up close, by eye further out.',
+    },
     hp: 900,
     moveBudget: 170,
     angleMin: -30,
@@ -344,13 +350,6 @@ export const UNITS: Record<UnitKind, UnitDef> = {
     mount: { x: 6, y: -22, length: 28 },
     weapons: [
       {
-        id: 'neon-line',
-        name: 'Neon Line',
-        blurb: 'A straight beam. Power sets how far it flies before it bursts.',
-        delay: 620,
-        spawns: [{ def: beam }],
-      },
-      {
         id: 'cap-toss',
         name: 'Cap Toss',
         blurb: 'A lobbed cap. Whatever it hits takes 35% more from the next hit.',
@@ -358,9 +357,17 @@ export const UNITS: Record<UnitKind, UnitDef> = {
         spawns: [{ def: cap }],
       },
       {
+        id: 'neon-line',
+        name: 'Neon Line',
+        blurb: 'A straight beam. Power sets how far it flies before it bursts. Needs a turn to recharge.',
+        delay: 620,
+        cooldown: 1,
+        spawns: [{ def: beam }],
+      },
+      {
         id: 'overdrive',
         name: 'Overdrive',
-        blurb: 'A huge beam that cuts through cover and every doodle in its path.',
+        blurb: 'A huge beam that cuts through every doodle in its path, and through a thin wall.',
         delay: 950,
         spawns: [{ def: megabeam }],
       },
@@ -419,6 +426,8 @@ export const SPECIAL_MAX = 100;
 export const INK_DELAY = 100;
 /** Extra damage a marked doodle takes from the next hit. */
 export const MARK_BONUS = 1.35;
+/** How far along a beam's line the Highlighter's Laser Sight shows, in px. Past it, you aim by eye. */
+export const LASER_SIGHT = 450;
 /** Units built glue never covers, around each doodle's body. */
 export const BUILD_CLEARANCE = 14;
 

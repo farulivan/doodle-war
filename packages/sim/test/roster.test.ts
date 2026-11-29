@@ -15,6 +15,7 @@ import {
   fire,
   moveActive,
   muzzle,
+  planBotTurn,
   runShot,
   UNIT_KINDS,
   type GameState,
@@ -70,7 +71,8 @@ describe('Highlighter', () => {
   it('fires a beam that bursts where its power says, in a straight line', () => {
     const state = flat(['highlighter', 'pencil'], [600, 2400]);
     state.turn.wind = { strength: 10, angle: 90, ax: 0, ay: 160 };
-    const result = fire(state, { angle: 30, power: 40, slot: 0 });
+    const result = fire(state, { angle: 30, power: 40, slot: 1 });
+    expect(result.weaponId).toBe('neon-line');
     const blast = result.events.find((e) => e.type === 'explode')!;
     const pts = result.tracks[0].points;
     const flown = Math.hypot(blast.x - pts[0], blast.y - pts[1]);
@@ -96,11 +98,43 @@ describe('Highlighter', () => {
     target.marked = true;
     const hp = target.hp;
     state.units[0].special = 0;
-    const result = fire(state, { angle: 0, power: 100, slot: 0 });
+    const result = fire(state, { angle: 0, power: 100, slot: 1 });
     const hit = result.events.find((e) => e.type === 'damage' && e.unitId === 1);
     expect(hit).toBeTruthy();
     expect(target.marked).toBe(false);
-    expect(hp - target.hp).toBe(Math.round(UNITS.highlighter.weapons[0].spawns[0].def.damage * MARK_BONUS));
+    expect(hp - target.hp).toBe(Math.round(UNITS.highlighter.weapons[1].spawns[0].def.damage * MARK_BONUS));
+  });
+
+  it('Neon Line sits out the next turn, then fires again', () => {
+    const state = flat(['highlighter', 'pencil'], [600, 1300]);
+    const [actor, enemy] = state.units;
+    // The Highlighter takes every turn.
+    enemy.delay = 1e6;
+    expect(fire(state, { angle: 0, power: 100, slot: 1 }).weaponId).toBe('neon-line');
+    expect(actor.cooldowns[1]).toBe(1);
+
+    expect(beginTurn(state)!.id).toBe(actor.id);
+    expect(planBotTurn(state, actor).slot).not.toBe(1);
+    // Asking for it anyway gets the first shot.
+    expect(fire(state, { angle: 0, power: 100, slot: 1 }).weaponId).toBe('cap-toss');
+    expect(actor.cooldowns[1]).toBe(0);
+
+    expect(beginTurn(state)!.id).toBe(actor.id);
+    expect(fire(state, { angle: 0, power: 100, slot: 1 }).weaponId).toBe('neon-line');
+  });
+
+  it('Overdrive cuts through a thin wall, but a thick one stops it', () => {
+    const hitsBehind = (thickness: number) => {
+      const state = flat(['highlighter', 'pencil'], [600, 1100]);
+      state.units[0].special = 100;
+      for (let y = 600; y < 800; y++)
+        for (let x = 800; x < 800 + thickness; x++) state.terrain.set(x, y, DIRT);
+      const result = fire(state, { angle: 0, power: 100, slot: 2 });
+      expect(result.weaponId).toBe('overdrive');
+      return result.events.some((e) => e.type === 'damage' && e.unitId === 1);
+    };
+    expect(hitsBehind(60)).toBe(true);
+    expect(hitsBehind(200)).toBe(false);
   });
 });
 

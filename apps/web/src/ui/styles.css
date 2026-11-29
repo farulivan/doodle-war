@@ -584,6 +584,25 @@ kbd {
   line-height: 1;
 }
 
+/* One dot per turn the wind holds; the filled ones are what this wind has left. */
+.wind-hold {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.wind-hold i {
+  width: 6px;
+  height: 6px;
+  border: 1.2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-hi);
+}
+
+.wind-hold i.on {
+  background: var(--ink-blue);
+}
+
 .turn-info {
   display: flex;
   flex-direction: column;
@@ -2450,6 +2469,22 @@ kbd {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(90deg, #e0a31e var(--p), rgba(43, 43, 43, 0.15) var(--p));
+}
+
+/* A shot that's recharging: a sticker on its corner with the turns it still needs. */
+.weapon .recharge {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.5rem;
+  z-index: 1;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: bold;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper-hi);
+  border: 2px solid var(--ink);
+  border-radius: 0.7rem;
 }
 
 @media (max-width: 900px), (max-height: 560px) {

@@ -28,6 +28,11 @@ import type { FireInput, GameState, MatchConfig, ShotResult, Unit, Wind } from '
 import { INK, type Rect, type Terrain } from './terrain';
 
 const DEFAULT_SUDDEN_DEATH_TURN = 40;
+/** The wind holds for this many turns, then shifts. */
+export const WIND_HOLD_TURNS = 4;
+/** The most a shift moves the wind: strength, and direction in degrees. */
+const WIND_SHIFT_STRENGTH = 3;
+const WIND_SHIFT_ANGLE = 60;
 const PASSIVE_SPECIAL_GAIN = 12;
 /** Each pixel walked adds this much turn delay. */
 const MOVE_DELAY_PER_PX = 0.8;
@@ -61,6 +66,7 @@ export function createMatch(config: MatchConfig): GameState {
       inked: 0,
       rooted: 0,
       marked: false,
+      cooldowns: [0, 0, 0],
       drawUsed: false,
       lastPower: null,
       stats: { damageDealt: 0, damageTaken: 0, shots: 0, kills: 0 },
@@ -172,10 +178,34 @@ export function turnQueue(state: GameState): Unit[] {
   return state.units.filter((u) => u.alive).sort((a, b) => a.delay - b.delay || a.id - b.id);
 }
 
-function rollWind(state: GameState): Wind {
+/** Turns the current wind has left, this one included. 1 means it shifts next turn. */
+export function windTurnsLeft(turnNumber: number): number {
+  return WIND_HOLD_TURNS - ((Math.max(1, turnNumber) - 1) % WIND_HOLD_TURNS);
+}
+
+/**
+ * The wind for this turn. The first turn rolls it fresh; after that it holds for a few turns, then shifts a
+ * little from where it was instead of jumping anywhere, so a shot from last time is still a guide.
+ */
+function nextWind(state: GameState, number: number): Wind {
   const max = Math.min(12, state.map.windMax + (state.suddenDeath ? 2 : 0));
-  const strength = state.rng.int(0, max);
-  const angle = state.rng.int(0, 359);
+  const rng = state.rng;
+  const now = state.turn.wind;
+  let strength: number;
+  let angle: number;
+  if (number <= 1) {
+    strength = rng.int(0, max);
+    angle = rng.int(0, 359);
+  } else if (windTurnsLeft(number) < WIND_HOLD_TURNS) {
+    return now;
+  } else {
+    // Bounce off calm and off the map's max instead of sticking to them, so over a match the wind still
+    // covers the map's whole range.
+    strength = Math.abs(now.strength + rng.int(-WIND_SHIFT_STRENGTH, WIND_SHIFT_STRENGTH));
+    if (strength > max) strength = 2 * max - strength;
+    strength = Math.max(0, Math.min(max, strength));
+    angle = (now.angle + rng.int(-WIND_SHIFT_ANGLE, WIND_SHIFT_ANGLE) + 360) % 360;
+  }
   const rad = (angle * Math.PI) / 180;
   return {
     strength,
@@ -201,7 +231,7 @@ export function beginTurn(state: GameState): Unit | null {
   state.turn = {
     number,
     activeId: next.id,
-    wind: rollWind(state),
+    wind: nextWind(state, number),
     moveLeft: stuck ? 0 : def.moveBudget * (slowed ? 0.5 : 1),
     moveUsed: 0,
     drew: false,
@@ -213,6 +243,8 @@ export function beginTurn(state: GameState): Unit | null {
 function finishTurn(state: GameState, actor: Unit, cost: number): void {
   const t = state.turn;
   actor.delay += cost + t.moveUsed * MOVE_DELAY_PER_PX + (t.drew ? DRAW_DELAY : 0);
+  // One of its turns has gone by. Units from a room server older than cooldowns have none.
+  actor.cooldowns = (actor.cooldowns ?? [0, 0, 0]).map((c) => Math.max(0, c - 1)) as Unit['cooldowns'];
   checkWinner(state);
 }
 
@@ -228,6 +260,13 @@ export function checkWinner(state: GameState): number | null {
 
 export function canUseSpecial(unit: Unit): boolean {
   return unit.special >= SPECIAL_MAX;
+}
+
+/** A slot can fire if it isn't recharging, and the special also needs a full meter. */
+export function canUseWeapon(unit: Unit, slot: WeaponSlot): boolean {
+  if (slot === 2 && !canUseSpecial(unit)) return false;
+  // A room server older than cooldowns sends units without them.
+  return (unit.cooldowns?.[slot] ?? 0) === 0;
 }
 
 export function clampAngle(unit: Unit, angle: number): number {
@@ -416,8 +455,9 @@ export function inkSkipper(state: GameState): (x: number, y: number) => boolean 
 export function fire(state: GameState, input: FireInput): ShotResult {
   const actor = activeUnit(state);
   if (!actor || state.phase !== 'turn') throw new Error('No active unit to fire');
+  // A slot that can't fire yet falls back to the first shot, which never has a cooldown.
   let slot: WeaponSlot = input.slot;
-  if (slot === 2 && !canUseSpecial(actor)) slot = 0;
+  if (!canUseWeapon(actor, slot)) slot = 0;
   const angle = clampAngle(actor, input.angle);
   const power = Math.max(0, Math.min(100, input.power));
   const weapon = UNITS[actor.kind].weapons[slot];
@@ -463,6 +503,7 @@ export function fire(state: GameState, input: FireInput): ShotResult {
 
   const origin = { x: sim.tracks[0]?.points[0] ?? actor.x, y: sim.tracks[0]?.points[1] ?? actor.y };
   finishTurn(state, actor, weapon.delay);
+  if (weapon.cooldown) actor.cooldowns[slot] = weapon.cooldown;
   events.sort((a, b) => a.tick - b.tick);
   return {
     actorId: actor.id,

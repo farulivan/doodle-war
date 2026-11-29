@@ -61,10 +61,14 @@ export const ROSTER: Record<UnitKind, RosterInfo> = {
     difficulty: 2,
     strengths: [
       'Beams ignore wind and gravity',
-      'Laser sight shows the exact line',
-      'Overdrive pierces cover and crowds',
+      'Laser sight lines up close shots',
+      'Overdrive pierces crowds and thin walls',
     ],
-    weaknesses: ['Needs a clear line of sight', 'Fragile'],
+    weaknesses: [
+      'Needs a clear line of sight',
+      'Neon Line recharges between shots',
+      'Long shots aimed by eye',
+    ],
   },
   glue: {
     pitch: 'Build the battlefield you want, then glue them to it.',

@@ -1,5 +1,5 @@
 import { UNITS, type WeaponSlot } from './defs';
-import { canUseSpecial } from './match';
+import { canUseWeapon } from './match';
 import { bodyCenter, runShot, walk } from './physics';
 import { Rng } from './rng';
 import type { BotLevel, GameState, Unit } from './state';
@@ -85,7 +85,7 @@ export function planBotTurn(state: GameState, actor: Unit, level: BotLevel = act
 
 function searchFrom(state: GameState, actor: Unit, from: Unit, rng: Rng, level: BotLevel): Candidate {
   const def = UNITS[actor.kind];
-  const slots: WeaponSlot[] = canUseSpecial(actor) ? [0, 1, 2] : [0, 1];
+  const slots = ([0, 1, 2] as const).filter((s) => canUseWeapon(actor, s));
   const coarse: Candidate[] = [];
   for (const facing of [1, -1] as const) {
     const shooter: Unit = { ...from, facing };

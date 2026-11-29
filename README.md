@@ -57,7 +57,9 @@ Tips point these out during the first matches, and **How to play** on the title 
 - **Turn order runs on delay, not rounds.** Every action adds to the unit's delay, and the unit with the
   least delay goes next. Heavy weapons, walking far and drawing all push the next turn back, so a quick
   light shot can earn two turns in a row. The queue at the top shows who's next.
-- **Wind** changes every turn and pushes every shot; light ones like the Paper Dart feel it most.
+- **Wind** holds for four turns, then shifts a little from where it was, so the last shot is still a guide.
+  The dots under the fan count down the turns it has left. It pushes every shot; light ones like the Paper
+  Dart feel it most.
 - **Terrain is destructible.** Explosions erase the pencil ground, and a unit standing over a crater falls
   in. Falling off the page is a knockout.
 - **The special** (weapon 3) charges a little each turn, and faster when you deal or take damage.
@@ -68,7 +70,7 @@ Tips point these out during the first matches, and **How to play** on the title 
 - **Hop** spends part of the turn's walking to jump out of a crater or onto a ledge.
 - **Pickups** parachute in every few turns: a **Band-Aid** heals 250, a **Gold Star** adds 50 to the
   special, an **Ink Refill** gives back the Draw. Walk over one to take it. A blast near one pops it.
-- **Sudden death** starts on turn 40: every hit does 1.5× damage and the wind gets stronger.
+- **Sudden death** starts on turn 40: every hit does 1.5× damage and the wind can blow harder.
 
 ### The doodles
 
@@ -77,17 +79,20 @@ health and mobility from these numbers, plus strengths and weaknesses.
 
 ![The doodle select, with the Ink Squid picked](docs/screenshot-select.jpg)
 
-| Doodle       | Role        | HP   | Passive                                            | Shots                                                                          | Special                                              |
-| ------------ | ----------- | ---- | -------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Pencil Tank  | All-rounder | 1000 | Sketch Artist: a 60% longer Draw line              | Graphite Shell; Twin Lead, one shell short and one long                        | Sharpener: tunnels in, then goes off big             |
-| Ink Squid    | Controller  | 950  | Sticky Ink: inked enemies move less and act later  | Ink Blot, a wide splash; Splatter, which splits in three at the top            | Ink Storm: a rain of seven drops                     |
-| Paper Plane  | Skirmisher  | 880  | Glide: walks off ledges into a glide across gaps   | Paper Dart, a glider the wind pushes hard; Crumple Ball, which barely feels it | Squadron: three darts in formation                   |
-| Stapler Mech | Heavy       | 1150 | Plated: 20% less damage from splash                | Staple, fast and flat; Rubber Band, which bounces twice                        | Staple Storm: five staples in a burst                |
-| Highlighter  | Sniper      | 900  | Laser Sight: sees exactly where its beam goes      | Neon Line, a straight beam whose power sets its range; Cap Toss, which marks   | Overdrive: cuts through cover and every doodle on it |
-| Glue Blob    | Builder     | 1050 | Sticky Feet: climbs slopes more than twice as steep | Glue Glob; Glue Wall, which builds a mound of glue                             | Super Glue: a big blast that sticks enemies in place |
+| Doodle       | Role        | HP   | Passive                                             | Shots                                                                                | Special                                                    |
+| ------------ | ----------- | ---- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Pencil Tank  | All-rounder | 1000 | Sketch Artist: a 60% longer Draw line               | Graphite Shell; Twin Lead, one shell short and one long                              | Sharpener: tunnels in, then goes off big                   |
+| Ink Squid    | Controller  | 950  | Sticky Ink: inked enemies move less and act later   | Ink Blot, a wide splash; Splatter, which splits in three at the top                  | Ink Storm: a rain of seven drops                           |
+| Paper Plane  | Skirmisher  | 880  | Glide: walks off ledges into a glide across gaps    | Paper Dart, a glider the wind pushes hard; Crumple Ball, which barely feels it       | Squadron: three darts in formation                         |
+| Stapler Mech | Heavy       | 1150 | Plated: 20% less damage from splash                 | Staple, fast and flat; Rubber Band, which bounces twice                              | Staple Storm: five staples in a burst                      |
+| Highlighter  | Sniper      | 900  | Laser Sight: sees the first stretch of its beam     | Cap Toss, a lob that marks; Neon Line, a straight beam that needs a turn to recharge | Overdrive: cuts through every doodle on it and a thin wall |
+| Glue Blob    | Builder     | 1050 | Sticky Feet: climbs slopes more than twice as steep | Glue Glob; Glue Wall, which builds a mound of glue                                   | Super Glue: a big blast that sticks enemies in place       |
 
 Beams ignore wind and gravity, so the Highlighter needs a clear line; the Glue Wall is the counter, since it
-builds cover anywhere. The Highlighter can aim 30° below level, and the Glue Blob can't fire flatter than 15°.
+builds cover anywhere. Overdrive cuts through a Glue Wall or a Draw line, but a hill stops it. The Laser Sight
+shows the first 450px of the line, so a close shot is a sure thing and a long one is lined up by eye. Neon
+Line can't fire two turns running, and Cap Toss fills the turn between: mark a doodle, then beam it. The
+Highlighter can aim 30° below level, and the Glue Blob can't fire flatter than 15°.
 
 There are five maps (Margin Hills, Sticky Notes, Coffee Ring, Spiral Tower and Paper Bridges), each drawn in
 its own material: graphite hills with grass, sticky notes, a coffee stain, blue ballpoint and cardboard.
@@ -344,18 +349,20 @@ apps/server     The room server: a Colyseus room that runs the same rules for on
 
 ## Tests
 
-`pnpm test` runs 62 tests:
+`pnpm test` runs 83 tests:
 
 - **`packages/sim/test/sim.test.ts`:** terrain operations, every map, the turn flow (the same seed replays
-  the same match, delay decides who's next, craters, falls, Draw), the protocol's encoding, pickups, the
-  hop, and the bots: that one plans quickly on a real map, and that a hurt one walks over to a Band-Aid.
+  the same match, delay decides who's next, craters, falls, Draw), the wind holding for four turns and then
+  shifting a little, the protocol's encoding, pickups, the hop, and the bots: that one plans quickly on a
+  real map, and that a hurt one walks over to a Band-Aid.
 - **`packages/sim/test/roster.test.ts`:** what sets each doodle apart. The beam bursts where its power
-  says and stays straight in any wind; Overdrive goes through two doodles in a row; a mark adds 35% to the
-  next hit; glue builds where it lands and never inside a doodle; Super Glue keeps its target from walking;
-  a rain of ink pushes a turn back once, not once per drop; the Stapler takes less splash; the Plane glides
-  over a gap the others fall into; the Glue Blob climbs a step the Pencil Tank can't; the Pencil Tank draws
-  further. It also checks that every map and its spawns are mirror images, and that no doodle's shot
-  starts inside its own body at any angle it can aim.
+  says and stays straight in any wind; Neon Line sits out the turn after it fires; Overdrive goes through
+  two doodles in a row, and through a thin wall but not a thick one; a mark adds 35% to the next hit; glue
+  builds where it lands and never inside a doodle; Super Glue keeps its target from walking; a rain of ink
+  pushes a turn back once, not once per drop; the Stapler takes less splash; the Plane glides over a gap
+  the others fall into; the Glue Blob climbs a step the Pencil Tank can't; the Pencil Tank draws further.
+  It also checks that every map and its spawns are mirror images, and that no doodle's shot starts inside
+  its own body at any angle it can aim.
 - **`packages/sim/test/fullmatch.test.ts`:** whole bot-against-bot matches on each of the five maps, which
   have to end with a winner.
 - **`apps/server/test/room.test.ts`:** a real server on a local port. Two clients make a room, start a 1v1,

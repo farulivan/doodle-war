@@ -5,6 +5,7 @@ import {
   MAPS,
   Terrain,
   UNITS,
+  WIND_HOLD_TURNS,
   beginTurn,
   bodyCenter,
   createMatch,
@@ -14,8 +15,10 @@ import {
   landingY,
   moveActive,
   planBotTurn,
+  skipTurn,
   standingAt,
   turnQueue,
+  windTurnsLeft,
   type GameState,
   type MatchConfig,
   type UnitKind,
@@ -207,6 +210,39 @@ describe('match flow', () => {
     expect(state.phase).toBe('over');
     expect(state.winner).toBe(actor.team);
     expect(turnQueue(state).every((u) => u.team === actor.team)).toBe(true);
+  });
+});
+
+describe('wind', () => {
+  it('counts down the turns it holds for', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map(windTurnsLeft)).toEqual([4, 3, 2, 1, 4, 3, 2, 1, 4]);
+  });
+
+  it('holds for four turns, then shifts a little from where it was', () => {
+    const state = createMatch({ ...config(['pencil', 'stapler'], 'paper-bridges'), suddenDeathTurn: 60 });
+    const winds = [];
+    const maxes = [];
+    for (let n = 1; n <= 80; n++) {
+      beginTurn(state);
+      winds.push({ ...state.turn.wind });
+      maxes.push(state.map.windMax + (state.suddenDeath ? 2 : 0));
+      skipTurn(state);
+    }
+    let shifted = 0;
+    for (let i = 1; i < winds.length; i++) {
+      const [was, now] = [winds[i - 1], winds[i]];
+      expect(now.strength).toBeGreaterThanOrEqual(0);
+      expect(now.strength).toBeLessThanOrEqual(maxes[i]);
+      if (i % WIND_HOLD_TURNS !== 0) {
+        expect(now).toEqual(was);
+        continue;
+      }
+      expect(Math.abs(now.strength - was.strength)).toBeLessThanOrEqual(3);
+      const turn = Math.abs(now.angle - was.angle) % 360;
+      expect(Math.min(turn, 360 - turn)).toBeLessThanOrEqual(60);
+      if (now.strength !== was.strength || now.angle !== was.angle) shifted++;
+    }
+    expect(shifted).toBeGreaterThan(10);
   });
 });
 

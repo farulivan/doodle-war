@@ -1,5 +1,6 @@
 import {
   DRAW_REACH,
+  LASER_SIGHT,
   PICKUP_INFO,
   UNITS,
   aimDirection,
@@ -694,9 +695,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * The Highlighter's passive: the beam's whole line, to where it would stop, with a tick every 10 power.
-   * A piercing beam goes on through doodles and through cover until its drill runs out. While charging, a
-   * ring shows where this power bursts.
+   * The Highlighter's passive: the first stretch of the beam's line, to where it would stop, with a tick every
+   * 10 power. Past LASER_SIGHT the line fades out with no end dot, and the rest is aimed by eye. A piercing
+   * beam goes on through doodles and through cover until its drill runs out. While charging, a ring shows
+   * where this power bursts, if that's inside the stretch.
    */
   private drawLaserSight(
     g: Phaser.GameObjects.Graphics,
@@ -709,9 +711,12 @@ export class BattleScene extends Phaser.Scene {
     const v = this.units.get(u.id)!;
     const d = aimDirection(u, v.angle);
     const tip = muzzle(u, v.angle);
-    const max = rangeFor(range, 100);
+    const full = rangeFor(range, 100);
+    const max = Math.min(full, LASER_SIGHT);
     const step = 3;
     let hit = max;
+    // Does the beam stop inside the stretch, so the end dot is where it really goes off?
+    let stops = max === full;
     let dug = 0;
     for (let s = 0; s < max; s += step) {
       const x = tip.x + d.dx * s;
@@ -720,6 +725,7 @@ export class BattleScene extends Phaser.Scene {
         dug += step;
         if (dug >= drill) {
           hit = s;
+          stops = true;
           break;
         }
         continue;
@@ -733,16 +739,25 @@ export class BattleScene extends Phaser.Scene {
       );
       if (target) {
         hit = s;
+        stops = true;
         break;
       }
     }
+    // An open-ended sight fades over its last stretch, so it doesn't read as the beam stopping there.
+    const fade = stops ? 0 : Math.min(90, hit / 2);
+    const alphaAt = (s: number) => (fade && s > hit - fade ? Math.max(0, (hit - s) / fade) : 1);
     const pulse = 0.55 + Math.sin(this.time.now / 140) * 0.15;
-    g.lineStyle(5, 0xe4ff4d, 0.22);
-    g.lineBetween(tip.x, tip.y, tip.x + d.dx * hit, tip.y + d.dy * hit);
-    g.lineStyle(1.6, 0xb9e021, pulse + 0.25);
     for (let s = 0; s < hit; s += 12) {
-      const e = Math.min(hit, s + 7);
+      const e = Math.min(hit, s + 12);
+      g.lineStyle(5, 0xe4ff4d, 0.22 * alphaAt(s));
       g.lineBetween(tip.x + d.dx * s, tip.y + d.dy * s, tip.x + d.dx * e, tip.y + d.dy * e);
+      g.lineStyle(1.6, 0xb9e021, (pulse + 0.25) * alphaAt(s));
+      g.lineBetween(
+        tip.x + d.dx * s,
+        tip.y + d.dy * s,
+        tip.x + d.dx * Math.min(hit, s + 7),
+        tip.y + d.dy * Math.min(hit, s + 7),
+      );
     }
     // A tick every 10 power, so you can read the range.
     for (let p = 10; p <= 100; p += 10) {
@@ -751,15 +766,20 @@ export class BattleScene extends Phaser.Scene {
       const x = tip.x + d.dx * s;
       const y = tip.y + d.dy * s;
       const w = p % 50 === 0 ? 7 : 4;
-      g.lineStyle(2, 0x6d8a12, 0.9);
+      g.lineStyle(2, 0x6d8a12, 0.9 * alphaAt(s));
       g.lineBetween(x - d.dy * w, y + d.dx * w, x + d.dy * w, y - d.dx * w);
     }
-    g.fillStyle(0xe4ff4d, 0.9);
-    g.fillCircle(tip.x + d.dx * hit, tip.y + d.dy * hit, 3.5);
+    if (stops) {
+      g.fillStyle(0xe4ff4d, 0.9);
+      g.fillCircle(tip.x + d.dx * hit, tip.y + d.dy * hit, 3.5);
+    }
     if (this.aimPower > 0) {
-      const s = Math.min(hit, rangeFor(range, this.aimPower));
-      g.lineStyle(2.5, 0x3a4a10, 0.9);
-      g.strokeCircle(tip.x + d.dx * s, tip.y + d.dy * s, 9);
+      const burst = rangeFor(range, this.aimPower);
+      if (burst <= hit || stops) {
+        const s = Math.min(hit, burst);
+        g.lineStyle(2.5, 0x3a4a10, 0.9);
+        g.strokeCircle(tip.x + d.dx * s, tip.y + d.dy * s, 9);
+      }
     }
   }
 
