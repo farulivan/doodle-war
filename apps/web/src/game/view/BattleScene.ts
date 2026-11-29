@@ -105,7 +105,8 @@ export class BattleScene extends Phaser.Scene {
   private camTarget: { x: number; y: number } | null = null;
   private manualUntil = 0;
   private dragStart: { x: number; y: number; scrollX: number; scrollY: number; moved: boolean } | null = null;
-  private drawStart: { x: number; y: number } | null = null;
+  /** Where a Draw line started, and the pointer drawing it. */
+  private drawStart: { x: number; y: number; pointerId: number } | null = null;
   private pinchDist = 0;
   aimGuideFor: number | null = null;
   /** The weapon picked, so the guide can show a laser sight for beams. */
@@ -138,7 +139,9 @@ export class BattleScene extends Phaser.Scene {
     this.guide = this.add.graphics().setDepth(DEPTH.guide);
     this.drawPreview = this.add.graphics().setDepth(DEPTH.guide);
     this.tracer = this.add.graphics().setDepth(DEPTH.trail);
-    this.input.addPointer(1);
+    // Two fingers on the battlefield for a pinch, plus room for fingers on the HUD: Phaser gives those a
+    // pointer too.
+    this.input.addPointer(3);
     this.setupPointer();
     this.scale.on('resize', () => this.fitZoom());
     this.events.once('shutdown', () => this.clearWorld());
@@ -805,22 +808,62 @@ export class BattleScene extends Phaser.Scene {
   // -------------------------------------------------------------------------
   // Pointer: pan, pinch zoom, wheel zoom and Draw mode
 
+  /** The mouse, or the fingers, pressed on the battlefield itself. Fingers on the HUD don't count. */
+  private fieldPointers(): Phaser.Input.Pointer[] {
+    return this.input.manager.pointers.filter((q) => q.isDown && q.downElement === this.game.canvas);
+  }
+
+  /** Drops a Draw line in progress. Draw mode stays on, so the player can try again. */
+  private cancelDraw(): void {
+    this.drawStart = null;
+    this.drawPreview.clear();
+  }
+
   private setupPointer(): void {
     const cam = this.cameras.main;
+
+    // Phaser also hands a pointer to fingers on the HUD, and frees it on that finger's touchend. If the HUD
+    // button under a finger goes away first (the touch FIRE button unmounts as the shot goes off), the
+    // touchend goes to a detached node, never reaches Phaser, and the pointer stays down for good. The next
+    // finger then lands in a later slot, reads as the second finger of a pinch, and Draw never starts.
+    // So at every new touch, let go of any pointer whose finger isn't still on the screen.
+    const releaseStuck = (e: TouchEvent) => {
+      const held = new Set(Array.from(e.touches, (t) => t.identifier));
+      // A finger can't start while it's already down. Android reuses touch ids, so a stuck pointer may
+      // carry the id of the finger that just landed.
+      for (const t of Array.from(e.changedTouches)) held.delete(t.identifier);
+      for (const q of this.input.manager.pointers) {
+        if (q.id === 0 || !q.active || held.has(q.identifier)) continue;
+        if (this.drawStart?.pointerId === q.id) this.cancelDraw();
+        q.reset();
+      }
+    };
+    // Capture, so this runs before Phaser's own listeners pick a slot for the new finger.
+    window.addEventListener('touchstart', releaseStuck, { capture: true, passive: true });
+    this.events.once('destroy', () =>
+      window.removeEventListener('touchstart', releaseStuck, { capture: true }),
+    );
+
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.unlock();
-      if (this.drawMode && p.leftButtonDown() && !this.input.pointer2?.isDown) {
-        this.drawStart = { x: p.worldX, y: p.worldY };
+      if (this.fieldPointers().length > 1) {
+        // A second finger on the battlefield: that's a pinch, not a line.
+        this.cancelDraw();
+        this.dragStart = null;
+        return;
+      }
+      if (this.drawMode && p.leftButtonDown()) {
+        this.drawStart = { x: p.worldX, y: p.worldY, pointerId: p.id };
         this.updateDrawPreview(p.worldX, p.worldY);
         return;
       }
       this.dragStart = { x: p.x, y: p.y, scrollX: cam.scrollX, scrollY: cam.scrollY, moved: false };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      const p1 = this.input.pointer1;
-      const p2 = this.input.pointer2;
-      if (p1?.isDown && p2?.isDown) {
-        const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
+      const down = this.fieldPointers();
+      if (down.length > 1) {
+        const [a, b] = down;
+        const dist = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
         if (this.pinchDist > 0) this.zoomBy(dist / this.pinchDist);
         this.pinchDist = dist;
         this.dragStart = null;
@@ -828,7 +871,7 @@ export class BattleScene extends Phaser.Scene {
       }
       this.pinchDist = 0;
       if (this.drawStart) {
-        this.updateDrawPreview(p.worldX, p.worldY);
+        if (p.id === this.drawStart.pointerId) this.updateDrawPreview(p.worldX, p.worldY);
         return;
       }
       if (this.dragStart && p.isDown) {
@@ -844,9 +887,10 @@ export class BattleScene extends Phaser.Scene {
     const end = (p: Phaser.Input.Pointer) => {
       this.pinchDist = 0;
       if (this.drawStart) {
+        // Only the drawing finger ends the line; a finger lifting off the HUD doesn't.
+        if (p.id !== this.drawStart.pointerId) return;
         const s = this.drawStart;
-        this.drawStart = null;
-        this.drawPreview.clear();
+        this.cancelDraw();
         this.hooks.onDrawLine(s.x, s.y, p.worldX, p.worldY);
         return;
       }
