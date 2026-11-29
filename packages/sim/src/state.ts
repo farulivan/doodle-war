@@ -50,6 +50,8 @@ export interface Unit {
   rooted: number;
   /** Takes extra damage from the next hit, then the mark is gone. */
   marked: boolean;
+  /** Turns of its own left before each weapon slot is ready again, after a weapon with a cooldown. */
+  cooldowns: [number, number, number];
   drawUsed: boolean;
   lastPower: number | null;
   /** Lifetime stats, shown on the results screen. */
