@@ -4,6 +4,7 @@ import { team, teamGlyph } from '../game/art/palette';
 import { isTouch } from '../game/device';
 import { hud, useStore } from '../game/store';
 import { chat, session, type ShownLine } from '../net/online';
+import { Icon } from './Icon';
 
 /** How long a line stays in the battle feed, and how many it shows at once. */
 const FEED_MS = 8000;
@@ -300,7 +301,7 @@ export function BattleChat() {
           {...keepFocus}
           onClick={focus}
         >
-          💬
+          <Icon name="chat" />
           {unread > 0 && <span className="chat-badge">{unread > 9 ? '9+' : unread}</span>}
         </button>
       )}

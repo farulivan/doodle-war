@@ -26,6 +26,7 @@ import { TEAMS, team } from '../art/palette';
 import { audio } from '../audio';
 import { settings } from '../settings';
 import { DPR } from './dpr';
+import { layout } from './layout';
 import { TerrainView } from './TerrainView';
 import { DEPTH, UnitView } from './UnitView';
 import { BURST_VARIANTS, CHUNK_VARIANTS, CLOUD_VARIANTS, DOODLE_VARIANTS, keys } from './textures';
@@ -35,8 +36,6 @@ const SKY = 760;
 const SIDE_PAD = 260;
 const BOTTOM_PAD = 220;
 const TICK_MS = 1000 / 60;
-/** CSS pixels the control panel covers at the bottom of the screen; shots are framed above it. */
-const HUD_BOTTOM = 150;
 /** Text is drawn at this resolution, so it stays sharp at the canvas's density. */
 const TEXT_RES = DPR * 1.25;
 
@@ -102,7 +101,8 @@ export class BattleScene extends Phaser.Scene {
   private playback: Playback | null = null;
   private guide!: Phaser.GameObjects.Graphics;
   private drawPreview!: Phaser.GameObjects.Graphics;
-  private camTarget: { x: number; y: number } | null = null;
+  /** Where the camera heads. With clearHud, the point sits in the middle of the view above the bottom HUD. */
+  private camTarget: { x: number; y: number; clearHud: boolean } | null = null;
   private manualUntil = 0;
   private dragStart: { x: number; y: number; scrollX: number; scrollY: number; moved: boolean } | null = null;
   /** Where a Draw line started, and the pointer drawing it. */
@@ -345,7 +345,9 @@ export class BattleScene extends Phaser.Scene {
     if (!this.camTarget || this.time.now < this.manualUntil) return;
     const k = 1 - Math.pow(0.0025, dt / 1000);
     const tx = this.camTarget.x - cam.width / 2;
-    const ty = this.camTarget.y - cam.height / 2;
+    // The HUD's height is read every frame, so a rotated phone or a taller panel re-frames on its own.
+    const lift = this.camTarget.clearHud ? layout.bottomInset / 2 / this.camZoom() : 0;
+    const ty = this.camTarget.y + lift - cam.height / 2;
     cam.scrollX += (tx - cam.scrollX) * k;
     cam.scrollY += (ty - cam.scrollY) * k;
   }
@@ -367,15 +369,15 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Smoothly keeps a world point in view. */
-  focus(x: number, y: number): void {
-    this.camTarget = { x, y };
+  /** Smoothly keeps a world point in view, above the bottom HUD when clearHud is set. */
+  focus(x: number, y: number, clearHud = false): void {
+    this.camTarget = { x, y, clearHud };
   }
 
   focusUnit(id: number): void {
     const v = this.units.get(id);
-    // A little low on screen, clear of the control panel.
-    if (v) this.focus(v.x, v.y - 60 + HUD_BOTTOM / 2 / this.camZoom());
+    // A little low on screen, clear of the panel and touch controls at the bottom.
+    if (v) this.focus(v.x, v.y - 60, true);
   }
 
   /** Lets the camera follow again even if the player just panned. */
@@ -923,7 +925,7 @@ export class BattleScene extends Phaser.Scene {
     this.userZoom = overview ? this.baseZoom : this.minZoom();
     cam.zoomTo(this.userZoom * DPR, 300);
     if (!overview && this.state) {
-      this.camTarget = { x: this.state.map.width / 2, y: this.state.map.height / 2 - SKY * 0.2 };
+      this.focus(this.state.map.width / 2, this.state.map.height / 2 - SKY * 0.2);
       this.manualUntil = 0;
     }
   }
@@ -983,12 +985,12 @@ export class BattleScene extends Phaser.Scene {
     }
     const pad = 220;
     // Frame the arc in the part of the screen the control panel doesn't cover.
-    const viewH = Math.max(200, this.cssHeight - HUD_BOTTOM);
+    const viewH = Math.max(200, this.cssHeight - layout.bottomInset);
     const fit = Math.min(this.cssWidth / (maxX - minX + pad), viewH / (maxY - minY + pad * 1.1));
     const zoom = Math.max(this.minZoom(), Math.min(this.userZoom, fit));
     if (Math.abs(zoom - this.camZoom()) > 0.01) cam.zoomTo(zoom * DPR, 500, 'Sine.easeInOut');
     if (fit < this.minZoom()) return null;
-    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 + HUD_BOTTOM / 2 / zoom };
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   }
 
   private stepPlayback(dt: number): void {
@@ -1074,7 +1076,7 @@ export class BattleScene extends Phaser.Scene {
     // Everyone watches the shot.
     for (const v of this.units.values()) v.setLook(lead ? lead.sprite.x : null, lead?.sprite.y);
 
-    if (pb.frame) this.focus(pb.frame.x, pb.frame.y);
+    if (pb.frame) this.focus(pb.frame.x, pb.frame.y, true);
     else if (lead) this.focus(lead.sprite.x, lead.sprite.y);
 
     const events = result.events;
