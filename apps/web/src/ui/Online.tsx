@@ -5,6 +5,7 @@ import { team as teamStyle } from '../game/art/palette';
 import { isTouch } from '../game/device';
 import { useStore } from '../game/store';
 import { online, onlineAvailable, savedName, session } from '../net/online';
+import { useBack } from './back';
 import { CharacterSelect } from './CharacterSelect';
 import { LobbyChat } from './Chat';
 import { TimerPicker } from './MatchOptions';
@@ -94,6 +95,7 @@ export function Lobby({ onLeave }: { onLeave(): void }) {
   const [copied, setCopied] = useState(false);
   const [picking, setPicking] = useState<LobbyPlayer | null>(null);
   const [stage, setStage] = useState(false);
+  useBack(() => (picking ? setPicking(null) : setStage(false)), picking || stage ? 1 : 0);
   if (!lobby) {
     return (
       <div className="screen dim">

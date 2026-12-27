@@ -72,6 +72,18 @@ Tips point these out during the first matches, and **How to play** on the title 
   special, an **Ink Refill** gives back the Draw. Walk over one to take it. A blast near one pops it.
 - **Sudden death** starts on turn 40: every hit does 1.5× damage and the wind can blow harder.
 
+### Going back
+
+The browser's Back button, or a back swipe on a phone, moves through the game one screen at a time: from the
+stage select to the doodle select to the title. An open picker or the pause menu closes first. Where Back
+would leave a match, an online room or the game itself, a dialog asks before anything is lost. A match on one
+device pauses while the dialog is open. An online match keeps going, turn clock included. Pressing Back again
+closes the dialog.
+
+Browsers put two limits on this. They skip history entries that a page adds before the player has touched it,
+so until the first tap Back leaves the page as usual. And closing the tab or reloading, during a match or in a
+room, can only bring up the browser's own prompt, which some phones don't show.
+
 ### The doodles
 
 Each doodle has a job, a passive that bends one rule, two shots and a special. The select screen shows their
@@ -343,13 +355,16 @@ apps/server     The room server: a Colyseus room that runs the same rules for on
 - **Phaser textures outlive the images that use them.** `TerrainView.destroy()` destroys its images first;
   removing a texture that an image still shows breaks rendering. The doodles' atlases are built once per
   kind and kept for the session for the same reason.
+- **A new screen needs an entry in `BACK`** (`apps/web/src/ui/App.tsx`): where Back goes from it, and how many
+  presses it is from leaving. A picker or menu that opens over a screen calls `useBack` instead. The browser
+  history behind both is in `apps/web/src/ui/backStack.ts`.
 - **To work on a doodle's art,** run `pnpm dev` and open `http://localhost:5173/?gallery`. It shows every
   doodle in every mood, large and at battlefield size, with its hitbox and barrel drawn over it. The
   gallery exists only in development builds.
 
 ## Tests
 
-`pnpm test` runs 83 tests:
+`pnpm test` runs 95 tests:
 
 - **`packages/sim/test/sim.test.ts`:** terrain operations, every map, the turn flow (the same seed replays
   the same match, delay decides who's next, craters, falls, Draw), the wind holding for four turns and then
@@ -369,6 +384,9 @@ apps/server     The room server: a Colyseus room that runs the same rules for on
   check that the terrain they receive is identical, walk and fire. Others fill a team with a bot and check
   that it plays its own turn, that no one gets into a room without its code, and that a client flooding
   the room with messages is dropped.
+- **`apps/web/test/backStack.test.ts`:** the Back button, against a stand-in for the browser that skips entries
+  added without a tap, as Chrome does. Each screen gets its own Back, the player is asked every time but never
+  held, a reload leaves no dead presses behind, and "Close game" finds the page before the game.
 
 ## Checks and security
 

@@ -703,6 +703,25 @@ class GameController {
     if (control === 'fire' && this.charging && this.canAct()) this.release();
   }
 
+  /** Lets go of a control without the player meaning to: a charging shot is dropped, not fired. */
+  cancelControl(control: Control): void {
+    this.held.delete(control);
+    if (control === 'fire') this.cancelCharge();
+  }
+
+  private cancelCharge(): void {
+    // `charging` also shows a bot's shot, or another player's. Those aren't ours to stop.
+    if (!this.charging || !this.canAct()) return;
+    this.charging = false;
+    this.power = 0;
+    this.publish(false);
+    if (this.mode === 'online') {
+      // Straight away, or the others would watch a power bar stuck halfway.
+      this.aimSentAt = 0;
+      this.sendAim(activeUnit(this.state!)!);
+    }
+  }
+
   /** Hop out of a hole. */
   hop(): void {
     if (!this.canAct() || this.charging) return;
@@ -783,14 +802,14 @@ class GameController {
   }
 
   setPaused(paused: boolean): void {
-    if (this.mode === 'online') {
-      // Online matches keep running; this only opens the menu.
-      hud.set({ paused });
-      return;
-    }
-    if (this.mode !== 'match') return;
-    hud.set({ paused });
+    if (this.mode !== 'match' && this.mode !== 'online') return;
+    if (paused === hud.get().paused) return;
+    // Letting go of FIRE does nothing while paused, so a charge left running would never end.
+    if (paused) this.cancelCharge();
     this.held.clear();
+    hud.set({ paused });
+    // Online matches keep running; this only opens the menu.
+    if (this.mode === 'online') return;
     if (paused) this.game?.scene.pause('battle');
     else this.game?.scene.resume('battle');
   }
@@ -889,11 +908,12 @@ class GameController {
     const state = this.state!;
     const actor = activeUnit(state);
     if (!actor || state.phase === 'over') return;
-    const phase = hud.get().phase;
-    if (phase === 'aim' && !this.busy && !hud.get().paused) {
+    const { phase, paused } = hud.get();
+    if (phase === 'aim' && !this.busy && !paused) {
       this.updateHuman(dt, actor);
       this.sendAim(actor);
-    } else if (phase === 'bot' && this.timer !== null) {
+    } else if ((phase === 'bot' || paused) && this.timer !== null) {
+      // The server's clock doesn't stop for a menu, so the one on screen can't either.
       this.timer = Math.max(0, this.timer - dt / 1000);
     }
     if (!this.busy) this.showAim(actor);
