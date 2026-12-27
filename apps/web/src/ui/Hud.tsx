@@ -460,6 +460,11 @@ function HoldButton({
     setHeld(false);
     controller.releaseControl(control);
   };
+  // The phone took the touch for itself, as it does for a back swipe that starts on a button.
+  const cancel = () => {
+    setHeld(false);
+    controller.cancelControl(control);
+  };
   return (
     <button
       className={`${className} ${held ? 'held' : ''}`}
@@ -470,7 +475,7 @@ function HoldButton({
         controller.press(control);
       }}
       onPointerUp={letGo}
-      onPointerCancel={letGo}
+      onPointerCancel={cancel}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}
