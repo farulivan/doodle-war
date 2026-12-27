@@ -981,6 +981,11 @@ kbd {
   white-space: nowrap;
 }
 
+/* On the title there's no battle panel to clear, so it stays off the buttons. */
+.toast.close-hint {
+  bottom: max(0.8rem, env(safe-area-inset-bottom));
+}
+
 @keyframes toast {
   0% {
     opacity: 0;
@@ -1010,6 +1015,38 @@ kbd {
 
 .overlay-card .menu {
   margin-top: 1rem;
+}
+
+/* A native <dialog>, so it needs the color and size that the browser would otherwise pick. */
+.leave-dialog {
+  color: var(--ink);
+  width: min(420px, calc(100% - 2rem));
+  min-width: 0;
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+}
+
+.leave-dialog p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Same as .screen.dim. */
+.leave-dialog::backdrop {
+  background: rgba(43, 33, 23, 0.45);
+}
+
+@media (max-height: 480px) {
+  .leave-dialog {
+    width: min(520px, calc(100% - 2rem));
+    padding: 0.9rem 1.4rem;
+  }
+  /* Side by side on a landscape phone, "stay" first. */
+  .leave-dialog .menu {
+    flex-direction: row;
+    justify-content: center;
+    max-width: none;
+  }
 }
 
 .results {

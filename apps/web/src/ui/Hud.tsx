@@ -8,13 +8,21 @@ import { isTouch } from '../game/device';
 import { settings } from '../game/settings';
 import { hud, useStore, type ActiveInfo, type QueueEntry, type TurnPhase } from '../game/store';
 import { DEFAULT_BOTTOM_INSET, layout } from '../game/view/layout';
+import { useBack } from './back';
 import { BattleChat } from './Chat';
 import { CoachMarks } from './CoachMarks';
 import { Icon } from './Icon';
 import { shotIconUrl } from './LivePortrait';
 import { SettingsPanel } from './SettingsPanel';
 
-export function Hud({ onQuit }: { onQuit(): void }) {
+interface Props {
+  /** Asks before leaving, from the pause menu. */
+  onQuit(): void;
+  /** That question is up. It pauses the match too, so the pause menu stays out of its way. */
+  asking: boolean;
+}
+
+export function Hud({ onQuit, asking }: Props) {
   const paused = useStore(hud, (s) => s.paused);
   const phase = useStore(hud, (s) => s.phase);
   return (
@@ -24,7 +32,7 @@ export function Hud({ onQuit }: { onQuit(): void }) {
       <CoachMarks />
       <Banner />
       <Toast />
-      {paused && <PauseMenu onQuit={onQuit} />}
+      {paused && !asking && <PauseMenu onQuit={onQuit} />}
     </>
   );
 }
@@ -634,6 +642,7 @@ function PauseMenu({ onQuit }: { onQuit(): void }) {
   const isOnline = useStore(hud, (s) => s.online);
   const muted = useStore(settings, (s) => s.muted);
   const [showSettings, setShowSettings] = useState(false);
+  useBack(() => (showSettings ? setShowSettings(false) : controller.setPaused(false)), showSettings ? 2 : 1);
   if (showSettings) return <SettingsPanel onClose={() => setShowSettings(false)} />;
   return (
     <div className="screen dim interactive">
@@ -666,13 +675,7 @@ function PauseMenu({ onQuit }: { onQuit(): void }) {
           <button className="btn" onClick={() => setShowSettings(true)}>
             Settings
           </button>
-          <button
-            className="btn"
-            onClick={() => {
-              controller.setPaused(false);
-              onQuit();
-            }}
-          >
+          <button className="btn" onClick={onQuit}>
             {isOnline ? 'Leave match' : 'Quit to menu'}
           </button>
         </div>

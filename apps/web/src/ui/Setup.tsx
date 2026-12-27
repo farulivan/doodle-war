@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { unitIconUrl } from '../game/art/portrait';
 import { team as teamStyle } from '../game/art/palette';
 import { audio } from '../game/audio';
+import { useBack } from './back';
 import { CharacterSelect } from './CharacterSelect';
 import { ROSTER } from './roster';
 import type { SetupState, SlotSetup } from './setupModel';
@@ -23,6 +24,7 @@ const LEVELS: BotLevel[] = ['easy', 'normal', 'hard'];
  */
 export function Setup({ setup, onChange, onBack, onNext }: Props) {
   const [editing, setEditing] = useState<{ team: 0 | 1; index: number } | null>(null);
+  useBack(() => setEditing(null), editing ? 1 : 0);
 
   const updateSlot = (team: 0 | 1, index: number, patch: Partial<SlotSetup>) => {
     const teams = [setup.teams[0].slice(), setup.teams[1].slice()] as SetupState['teams'];
