@@ -26,8 +26,8 @@
     "check": "pnpm -r typecheck && oxlint && pnpm -r test && prettier --check ."
   },
   "devDependencies": {
-    "oxlint": "^1.95.0",
-    "prettier": "^3.10.1",
-    "wrangler": "^4.168.0"
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
+    "wrangler": "^4.177.0"
   }
 }
