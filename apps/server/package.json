@@ -12,15 +12,15 @@
   },
   "dependencies": {
     "@colyseus/core": "0.18.30",
-    "@colyseus/schema": "5.0.51",
+    "@colyseus/schema": "5.0.53",
     "@colyseus/ws-transport": "0.18.5",
     "@doodle/sim": "workspace:*"
   },
   "devDependencies": {
     "@colyseus/sdk": "0.18.10",
-    "@types/node": "^26.6.7",
-    "tsx": "^4.23.15",
-    "typescript": "7.0.2",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }
